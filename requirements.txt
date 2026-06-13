@@ -1,0 +1,9 @@
+fastapi>=0.115.2
+uvicorn>=0.30.0
+python-multipart>=0.0.18
+torch>=2.0.0
+torchvision
+opencv-python
+Pillow
+numpy
+moge @ git+https://github.com/microsoft/MoGe.git

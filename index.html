@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>图像尺寸测量 | 2D 标定 + 单图深度</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <aside class="sidebar" aria-label="测量工具">
+        <div class="brand">
+          <div class="brand-mark">M</div>
+          <div>
+            <h1>图像尺寸测量</h1>
+            <p>上传图片，先做参考物标定，再接 WildMoGe / MoGe-2 单图深估算。</p>
+          </div>
+        </div>
+
+        <section class="panel">
+          <label class="file-drop" for="imageInput">
+            <input id="imageInput" type="file" accept="image/*" />
+            <span class="file-title">选择图片</span>
+            <span id="fileName" class="file-subtitle">支持 JPG、PNG、WebP</span>
+          </label>
+        </section>
+
+        <section class="panel">
+          <h2>单图深度</h2>
+          <div class="field-row">
+            <label for="backendBaseUrl">后端地址</label>
+            <div class="inline-input backend-input">
+              <input id="backendBaseUrl" type="url" value="http://127.0.0.1:8765" spellcheck="false" />
+              <button id="saveBackendBtn" type="button">保存</button>
+            </div>
+          </div>
+          <div class="field-row">
+            <label for="aiModel">模型</label>
+            <select id="aiModel">
+              <option value="yx642/WildMoGe">WildMoGe</option>
+              <option value="Ruicheng/moge-2-vitl-normal">MoGe-2 ViT-L</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <label for="aiMaxSize">推理尺寸</label>
+            <select id="aiMaxSize">
+              <option value="768">768 px</option>
+              <option value="1024">1024 px</option>
+              <option value="512">512 px</option>
+            </select>
+          </div>
+          <button id="runAiBtn" class="primary" type="button" disabled>运行 AI 深度</button>
+          <div id="aiStatus" class="status muted">上传图片后可运行。</div>
+          <div class="ai-actions">
+            <button id="checkBackendBtn" type="button">检查后端</button>
+            <span id="backendStatus" class="status muted">未检测。</span>
+          </div>
+          <p class="hint ai-hint">首次加载模型权重会慢一些，但已支持本地缓存和 GPU 推理。</p>
+          <img id="depthPreview" class="depth-preview hidden" alt="深度预览" />
+          <dl class="ai-meta" aria-label="AI 深度信息">
+            <div>
+              <dt>模型</dt>
+              <dd id="aiModelLabel">-</dd>
+            </div>
+            <div>
+              <dt>有效像素</dt>
+              <dd id="aiValidRatio">-</dd>
+            </div>
+            <div>
+              <dt>深度范围</dt>
+              <dd id="aiDepthRange">-</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="panel">
+          <h2>模式</h2>
+          <div class="field-row">
+            <label for="measureSource">测量来源</label>
+            <select id="measureSource">
+              <option value="ai">AI 3D 估算</option>
+              <option value="scale">2D 比例尺</option>
+            </select>
+          </div>
+          <div class="segmented" role="group" aria-label="测量模式">
+            <button class="segment active" type="button" data-mode="calibrate">标定</button>
+            <button class="segment" type="button" data-mode="distance">两点</button>
+            <button class="segment" type="button" data-mode="box">框选</button>
+            <button class="segment" type="button" data-mode="sample">采样</button>
+          </div>
+          <p id="modeHint" class="hint">点击图片上已知长度的两个端点，然后填写真实长度。</p>
+        </section>
+
+        <section class="panel">
+          <h2>比例尺</h2>
+          <div class="field-row">
+            <label for="knownLength">已知长度</label>
+            <div class="inline-input">
+              <input id="knownLength" type="number" min="0" step="0.01" value="1" />
+              <select id="knownUnit" aria-label="单位">
+                <option value="m">m</option>
+                <option value="cm">cm</option>
+                <option value="mm">mm</option>
+                <option value="in">in</option>
+              </select>
+            </div>
+          </div>
+          <button id="applyScale" class="primary" type="button" disabled>应用比例尺</button>
+          <div id="scaleStatus" class="status muted">还没有标定。</div>
+        </section>
+
+        <section class="panel">
+          <h2>测量结果</h2>
+          <div id="results" class="results empty">
+            <span>暂无结果</span>
+          </div>
+          <div class="toolbar">
+            <button id="undoBtn" type="button" disabled>撤销</button>
+            <button id="clearBtn" type="button" disabled>清空</button>
+            <button id="exportBtn" type="button" disabled>导出 PNG</button>
+            <button id="exportJsonBtn" type="button" disabled>导出 JSON</button>
+          </div>
+        </section>
+
+        <section class="panel note">
+          <h2>准确度</h2>
+          <p>AI 深度是单图估算，适合快速判断尺寸；严肃测量请用参考物标定或实测校验。</p>
+          <p class="note-small">本地打开 `index.html` 后，若要跑单图深度，需要先启动 `server.py` 或 `start.ps1`。</p>
+        </section>
+      </aside>
+
+      <section class="workspace" aria-label="图片测量画布">
+        <div class="topbar">
+          <div>
+            <strong id="canvasTitle">等待图片</strong>
+            <span id="imageMeta">请先上传一张图片</span>
+          </div>
+          <div class="view-controls">
+            <button id="fitBtn" type="button" disabled>适配</button>
+            <button id="zoomOutBtn" type="button" disabled>-</button>
+            <span id="zoomLabel">100%</span>
+            <button id="zoomInBtn" type="button" disabled>+</button>
+          </div>
+        </div>
+
+        <div id="stageWrap" class="stage-wrap">
+          <canvas id="measureCanvas"></canvas>
+          <div id="emptyState" class="empty-state">
+            <div class="empty-icon"></div>
+            <h2>上传一张图开始测量</h2>
+            <p>先用一个已知尺寸标定比例尺，例如 A4 纸宽 21cm、门高 2m 或银行卡宽 85.6mm。</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
